@@ -84,6 +84,18 @@ const IMG = /\.(png|jpe?g|gif|webp|avif)$/i;
 const natural = (a, b) => a.localeCompare(b, undefined, {numeric: true, sensitivity: "base"});
 const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+// Finds the page number in a filename: "pg.1", "pg. 1", "pg 1", "Pg1", "page 1".
+// Falls back to the last number in the name. Files with no number go last.
+function pageNum(path){
+  const name = path.split("/").pop().replace(/\.[^.]+$/, "");
+  const tagged = name.match(/(?:^|[^a-z])(?:pg|page)s?\.?\s*(\d+)/i);
+  if (tagged) return +tagged[1];
+  const all = name.match(/\d+/g);
+  return all ? +all[all.length - 1] : Infinity;
+}
+const byPage = (a, b) => (pageNum(a) - pageNum(b)) || natural(a, b);
+
 let BOOKS = [], book, pages, views = [], vi = 0;
 
 function repoName(){
@@ -120,7 +132,7 @@ function makeBooks(paths){
   return Object.keys(byFolder).sort(natural).map((folder, i) => ({
     id: slug(folder) || `book-${i + 1}`,
     title: folder.split("/").pop(),
-    pages: byFolder[folder].sort(natural).map(p => p.split("/").map(encodeURIComponent).join("/"))
+    pages: byFolder[folder].sort(byPage).map(p => p.split("/").map(encodeURIComponent).join("/"))
   }));
 }
 
